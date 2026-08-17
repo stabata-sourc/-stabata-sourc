@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>伝統芸能×街巡りガイド | 独立行政法人 日本芸術文化振興会</title>
+  
+  <!-- Google Fonts & FontAwesome -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- 無料地図ライブラリ Leaflet.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --primary-color: #8c1d2b;   /* 濃い臙脂（えんじ） */
+      --secondary-color: #1a2634; /* 深い藍鉄（あいてつ） */
+      --accent-color: #c09f53;    /* 金茶（きんちゃ） */
+      --route-blue: #1a73e8;      /* Googleマップブルー */
+      --bg-light: #f7f5f0;        /* 和紙調の落ち着いた背景 */
+      --text-dark: #111111;
+      --text-muted: #555555;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-light);
+      color: var(--text-dark);
+      line-height: 1.6;
+    }
+
+    /* ヒーローセクション */
+    .hero {
+      background: linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.75)), url('https://images.unsplash.com/photo-1578637387939-43c525550085?auto=format&fit=crop&w=1600&q=80') center/cover no-repeat;
+      color: #fff;
+      text-align: center;
+      padding: 50px 15px 40px;
+    }
+    .hero-badge {
+      display: inline-block;
+      border: 1px solid var(--accent-color);
+      color: var(--accent-color);
+      padding: 3px 12px;
+      font-size: 0.8rem;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+    .hero h1 {
+      font-family: 'Shippori Mincho', serif;
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .hero p {
+      max-width: 750px;
+      margin: 0 auto;
+      color: #f0f0f0;
+      font-size: 0.92rem;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 12px;
+    }
+
+    .section-title {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .section-title h2 {
+      font-family: 'Shippori Mincho', serif;
+      font-size: 1.6rem;
+      color: var(--primary-color);
+      position: relative;
+      display: inline-block;
+      padding-bottom: 8px;
+    }
+    .section-title h2::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 50px;
+      height: 3px;
+      background-color: var(--accent-color);
+    }
+
+    /* 会場切替ナビ（スマホ最適化） */
+    .venue-selector {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .venue-btn {
+      background: #fff;
+      border: 2px solid #ddd;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--text-dark);
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+    }
+    .venue-btn i {
+      color: var(--primary-color);
+      font-size: 0.95rem;
+    }
+    .venue-btn:hover, .venue-btn.active {
+      background: var(--primary-color);
+      color: #fff;
+      border-color: var(--primary-color);
+      box-shadow: 0 4px 10px rgba(140, 29, 43, 0.25);
+    }
+    .venue-btn:hover i, .venue-btn.active i {
+      color: #fff;
+    }
+
+    /* 位置情報＆フィルター */
+    .control-panel {
+      background: #fff;
+      padding: 15px;
+      border-radius: 10px;
+      border: 1px solid #e0e0e0;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .location-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    .location-btn {
+      background: var(--route-blue);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.3);
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-label {
+      font-weight: bold;
+      font-size: 0.85rem;
+      color: var(--text-dark);
+    }
+    .filter-chip {
+      background: #f0f0f0;
+      border: 1px solid #ccc;
+      color: #333;
+      padding: 6px 12px;
+      border-radius: 18px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-chip.active {
+      background: var(--secondary-color);
+      color: #fff;
+      border-color: var(--secondary-color);
+      font-weight: bold;
+    }
+
+    /* マップ & リスト レイアウト */
+    .map-grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 20px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+      overflow: hidden;
+      border: 1px solid #e0e0e0;
+    }
+
+    @media (max-width: 900px) {
+      .map-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #map {
+      width: 100%;
+      height: 480px;
+    }
+
+    /* 地図トーン調整：シックで落ち着いたトーン */
+    .leaflet-tile {
+      filter: sepia(10%) contrast(95%) brightness(98%);
+    }
+
+    /* 会場ピンデザイン（目立つ赤×金、他より一回り大きい） */
+    .venue-custom-pin {
+      background: #e60012; /* 目立つ朱赤 */
+      border: 3px solid #ffeb3b; /* 鮮やかな金黄縁 */
+      color: #ffffff;
+      border-radius: 50%;
+      width: 52px !important;  
+      height: 52px !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      box-shadow: 0 4px 15px rgba(230,0,18,0.6);
+      animation: venue-bounce 2s infinite ease-in-out;
+    }
+
+    @keyframes venue-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    /* 各ジャンルピン */
+    .category-pin {
+      width: 32px !important;
+      height: 32px !important;
+      border-radius: 50%;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .pin-sightseeing { background: #1f618d; }
+    .pin-shop        { background: #b7950b; }
+    .pin-park        { background: #1e8449; }
+    .pin-gourmet     { background: #c0392b; }
+
+    /* 現在地ピン */
+    .user-location-pin {
+      position: relative;
+    }
+    .user-location-pulse {
+      width: 22px;
+      height: 22px;
+      background: #1a73e8;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .user-location-pulse::after {
+      content: '';
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border: 3px solid #1a73e8;
+      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      animation: pulse-ring 1.8s infinite ease-out;
+    }
+
+    @keyframes pulse-ring {
+      0% { width: 15px; height: 15px; opacity: 0.9; }
+      100% { width: 60px; height: 60px; opacity: 0; }
+    }
+
+    /* サイドバー */
+    .sidebar {
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      background: #fcfcfc;
+    }
+    .sidebar-header {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 3px solid var(--accent-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .spot-count {
+      font-size: 0.8rem;
+      background: var(--primary-color);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: bold;
+    }
+
+    .spot-list {
+      overflow-y: auto;
+      max-height: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .spot-card {
+      background: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #e2e2e2;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .spot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .spot-card-title {
+      font-weight: bold;
+      font-size: 0.95rem;
+      color: var(--text-dark);
+    }
+    .spot-tag {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    .tag-sightseeing { background: #eef6fc; color: #1f618d; border: 1px solid #a9cce3; }
+    .tag-shop        { background: #fef9e7; color: #b7950b; border: 1px solid #f9e79f; }
+    .tag-park        { background: #eafaf1; color: #1e8449; border: 1px solid #a9dfbf; }
+    .tag-gourmet     { background: #fdedec; color: #c0392b; border: 1px solid #f5b7b1; }
+
+    .walk-time {
+      font-size: 0.75rem;
+      color: var(--primary-color);
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .spot-card-desc {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .btn-route {
+      background: var(--route-blue);
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: bold;
+      padding: 8px 12px;
+      border-radius: 6px;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    footer {
+      background: var(--secondary-color);
+      color: #aaa;
+      text-align: center;
+      padding: 20px;
+      font-size: 0.8rem;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <section class="hero">
+    <div class="hero-badge">JAPAN ARTS COUNCIL</div>
+    <h1>観劇の前後も、特別なひとときを。</h1>
+    <p>会場から【徒歩15分圏内】にある観光名所・お買物・緑豊かな公園・グルメをご案内します。</p>
+  </section>
+
+  <section class="container">
+    <div class="section-title">
+      <h2>ご来場の公演会場を選択</h2>
+    </div>
+
+    <div class="venue-selector">
+      <button class="venue-btn active" onclick="selectVenue('bunraku', 34.6672, 135.5085)">
+        <i class="fa-solid fa-masks-theater"></i> 国立文楽劇場（大阪）
+      </button>
+      <button class="venue-btn" onclick="selectVenue('asakusa', 35.7130, 139.7946)">
+        <i class="fa-solid fa-torii-gate"></i> 浅草公会堂ホール
+      </button>
+      <button class="venue-btn" onclick="selectVenue('koto', 35.6713, 139.8166)">
+        <i class="fa-solid fa-building-columns"></i> 江東区文化センター
+      </button>
+      <button class="venue-btn" onclick="selectVenue('shinkokuritsu', 35.6821, 139.6853)">
+        <i class="fa-solid fa-landmark"></i> 新国立劇場 中劇場
+      </button>
+      <button class="venue-btn" onclick="selectVenue('geigeki', 35.7297, 139.7112)">
+        <i class="fa-solid fa-theater-masks"></i> 東京芸術劇場
+      </button>
+      <button class="venue-btn" onclick="selectVenue('kaat', 35.4437, 139.6461)">
+        <i class="fa-solid fa-icons"></i> KAAT 神奈川芸術劇場
+      </button>
+      <button class="venue-btn" onclick="selectVenue('arakawa', 35.7368, 139.7825)">
+        <i class="fa-solid fa-vihara"></i> サンパール荒川
+      </button>
+    </div>
+
+    <div class="control-panel">
+      <div class="location-bar">
+        <div id="locationStatus" style="font-size: 0.85rem; color: #333;">
+          <i class="fa-solid fa-location-dot" style="color:var(--primary-color);"></i> 現在地：未取得（会場からの案内）
+        </div>
+        <button class="location-btn" onclick="getCurrentLocation()">
+          <i class="fa-solid fa-location-crosshairs"></i> 現在地をマーク表示
+        </button>
+      </div>
+
+      <div class="filter-group">
+        <span class="filter-label"><i class="fa-solid fa-filter"></i> 表示切り替え:</span>
+        <button class="filter-chip active" onclick="filterCategory('all')">すべて表示</button>
+        <button class="filter-chip" onclick="filterCategory('sightseeing')">観光・名所</button>
+        <button class="filter-chip" onclick="filterCategory('shop')">ショップ・和菓子</button>
+        <button class="filter-chip" onclick="filterCategory('park')">公園・庭園</button>
+        <button class="filter-chip" onclick="filterCategory('gourmet')">グルメ・カフェ</button>
+      </div>
+    </div>
+
+    <div class="map-grid">
+      <div id="map"></div>
+
+      <div class="sidebar">
+        <div class="sidebar-header">
+          <span id="categoryTitle">徒歩15分圏内のスポット</span>
+          <span class="spot-count" id="spotCount">0件</span>
+        </div>
+        <div class="spot-list" id="spotList"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>&copy; JAPAN ARTS COUNCIL / 独立行政法人 日本芸術文化振興会</p>
+  </footer>
+
+  <script>
+    // ★全8会場・徒歩15分圏内（約1.2km以内）に限定した実在スポットデータ
+    const venueData = {
+      bunraku: [
+        { name: "生國魂神社（いくたまさん）", type: "sightseeing", tag: "神社仏閣", walk: "徒歩6分", desc: "上方落語や文楽にも縁が深い大阪最古級の大社", lat: 34.6658, lng: 135.5122 },
+        { name: "なんばグランド花月（NGK）", type: "sightseeing", tag: "お笑い殿堂", walk: "徒歩10分", desc: "吉本新喜劇でお馴染みの劇場", lat: 34.6658, lng: 135.5030 },
+        { name: "法善寺・水掛不動尊", type: "sightseeing", tag: "歴史・名所", walk: "徒歩11分", desc: "苔に包まれたお不動様と法善寺横丁の石畳", lat: 34.6685, lng: 135.5022 },
+        { name: "高津宮（たかつぐう）", type: "sightseeing", tag: "神社・落語", walk: "徒歩7分", desc: "古典落語「高津の富」の舞台", lat: 34.6682, lng: 135.5140 },
+        { name: "黒門市場", type: "shop", tag: "市場・お買い物", walk: "徒歩3分", desc: "食い倒れの街を支える名物市場。和菓子や新鮮な食の食べ歩きに", lat: 34.6655, lng: 135.5065 },
+        { name: "千日前道具屋筋商店街", type: "shop", tag: "伝統工芸", walk: "徒歩9分", desc: "プロ仕様の調理道具や漆器、食品サンプルが並ぶ街", lat: 34.6640, lng: 135.5035 },
+        { name: "宗禅寺おはぎ", type: "shop", tag: "和菓子", walk: "徒歩2分", desc: "文楽劇場すぐ。上品な小豆のおはぎ", lat: 34.6670, lng: 135.5090 },
+        { name: "高津公園", type: "park", tag: "緑地・公園", walk: "徒歩6分", desc: "高津宮に隣接する静かな公園", lat: 34.6680, lng: 135.5135 },
+        { name: "生玉公園", type: "park", tag: "歴史公園", walk: "徒歩5分", desc: "生國魂神社の境内に隣接。織田作之助の文学碑が立つ", lat: 34.6650, lng: 135.5125 },
+        { name: "わづか（和食・うどん）", type: "gourmet", tag: "出汁うどん", walk: "徒歩1分", desc: "文楽関係者や観客に長年愛される名物和食店", lat: 34.6675, lng: 135.5088 },
+        { name: "丸福珈琲店 千日前本店", type: "gourmet", tag: "老舗喫茶", walk: "徒歩8分", desc: "昭和9年創業の濃厚珈琲とホットケーキ", lat: 34.6665, lng: 135.5042 }
+      ],
+      asakusa: [
+        { name: "浅草寺・雷門", type: "sightseeing", tag: "神社仏閣", walk: "徒歩3分", desc: "都内最古の寺院", lat: 35.7147, lng: 139.7967 },
+        { name: "浅草演芸ホール", type: "sightseeing", tag: "演芸・落語", walk: "徒歩2分", desc: "落語や漫才、色物が毎日楽しめる浅草演芸の中心地", lat: 35.7122, lng: 139.7932 },
+        { name: "仲見世商店街", type: "shop", tag: "和菓子・工芸", walk: "徒歩2分", desc: "人形焼や手ぬぐいが並ぶ商店街", lat: 35.7135, lng: 139.7962 },
+        { name: "浅草 絹（和雑貨）", type: "shop", tag: "伝統工芸", walk: "徒歩1分", desc: "手ぬぐいや江戸小紋の小物が揃うショップ", lat: 35.7128, lng: 139.7952 },
+        { name: "舟和 本店", type: "shop", tag: "老舗和菓子", walk: "徒歩2分", desc: "名物「芋ようかん」と「あんこ玉」の本店", lat: 35.7128, lng: 139.7958 },
+        { name: "隅田公園", type: "park", tag: "川沿い公園", walk: "徒歩7分", desc: "スカイツリーを望む川沿い公園", lat: 35.7130, lng: 139.7990 },
+        { name: "大黒家 天麩羅 本店", type: "gourmet", tag: "和食・天ぷら", walk: "徒歩1分", desc: "明治5年創業の名物天丼", lat: 35.7125, lng: 139.7940 },
+        { name: "浅草 喫茶アンジェラス（復刻）", type: "gourmet", tag: "カフェ", walk: "徒歩2分", desc: "伝統のダッチコーヒーと浅草洋菓子", lat: 35.7128, lng: 139.7948 }
+      ],
+      koto: [
+        { name: "富岡八幡宮", type: "sightseeing", tag: "神社仏閣", walk: "徒歩14分", desc: "深川八幡として親しまれる江戸最大の八幡宮", lat: 35.6718, lng: 139.7995 },
+        { name: "洲崎神社", type: "sightseeing", tag: "神社", walk: "徒歩5分", desc: "江戸時代の海岸線の名残を残す由緒ある神社", lat: 35.6680, lng: 139.8145 },
+        { name: "東陽町 江東ブランドショップ", type: "shop", tag: "地場産品", walk: "徒歩2分", desc: "江戸切子ガラスや革製品の展示販売", lat: 35.6705, lng: 139.8170 },
+        { name: "藤堂（とうどう）和菓子", type: "shop", tag: "和菓子", walk: "徒歩3分", desc: "東陽町駅近く。手作りの季節の生菓子や最中", lat: 35.6698, lng: 139.8160 },
+        { name: "横十間川親水公園", type: "park", tag: "親水公園", walk: "徒歩4分", desc: "ボート場や水辺遊歩道がある緑地", lat: 35.6730, lng: 139.8140 },
+        { name: "江東区立東陽公園", type: "park", tag: "街区公園", walk: "徒歩1分", desc: "文化センターに隣接する緑豊かな公園", lat: 35.6710, lng: 139.8172 },
+        { name: "東陽町 らーめん 吉左右", type: "gourmet", tag: "ラーメン", walk: "徒歩3分", desc: "全国的に評価の高い濃厚魚介豚骨ラーメン", lat: 35.6735, lng: 139.8155 },
+        { name: "カフェ・ド・クリエ 東陽町店", type: "gourmet", tag: "カフェ", walk: "徒歩2分", desc: "立ち寄りやすい駅近カフェ", lat: 35.6702, lng: 139.8165 }
+      ],
+      shinkokuritsu: [
+        { name: "NTT ICC", type: "sightseeing", tag: "美術館", walk: "徒歩2分", desc: "オペラシティ内の体験型メディアアート施設", lat: 35.6828, lng: 139.6850 },
+        { name: "東京オペラシティ コンサートホール", type: "sightseeing", tag: "音楽ホール", walk: "徒歩2分", desc: "劇場隣接の世界的な音響を誇るホール", lat: 35.6822, lng: 139.6855 },
+        { name: "初台 不動通り商店街", type: "shop", tag: "商店街", walk: "徒歩3分", desc: "昭和レトロな和菓子屋や惣菜店が並ぶ通り", lat: 35.6805, lng: 139.6830 },
+        { name: "和菓子 初台 志むら", type: "shop", tag: "老舗和菓子", walk: "徒歩4分", desc: "地元で親しまれる生菓子や大福の和菓子店", lat: 35.6812, lng: 139.6835 },
+        { name: "初台緑道", type: "park", tag: "緑道", walk: "徒歩2分", desc: "初台駅から続く歩行者専用緑道", lat: 35.6800, lng: 139.6840 },
+        { name: "オペラシティ サンクンガーデン", type: "park", tag: "広場", walk: "徒歩1分", desc: "劇場前の大きな巨人像がある吹き抜け広場", lat: 35.6823, lng: 139.6853 },
+        { name: "初台 珈琲ルアン", type: "gourmet", tag: "純喫茶", walk: "徒歩3分", desc: "ハンドドリップ珈琲とレトロな空間", lat: 35.6815, lng: 139.6845 },
+        { name: "手打ち蕎麦 初台 鞍馬", type: "gourmet", tag: "蕎麦", walk: "徒歩4分", desc: "香り高い十割蕎麦の名店", lat: 35.6810, lng: 139.6840 }
+      ],
+      geigeki: [
+        { name: "自由学園明日館", type: "sightseeing", tag: "重要文化財", walk: "徒歩7分", desc: "フランク・ロイド・ライト設計の名建築", lat: 35.7262, lng: 139.7088 },
+        { name: "東武百貨店 デパ地下", type: "shop", tag: "デパ地下", walk: "徒歩2分", desc: "全国の銘菓が揃う都内最大級デパ地下", lat: 35.7298, lng: 139.7118 },
+        { name: "ジュンク堂書店 池袋本店", type: "shop", tag: "大型書店", walk: "徒歩8分", desc: "日本最大級の売り場面積を誇る本屋", lat: 35.7275, lng: 139.7135 },
+        { name: "池袋西口公園", type: "park", tag: "野外公園", walk: "徒歩1分", desc: "芸術劇場前のカフェと野外ステージ", lat: 35.7300, lng: 139.7105 },
+        { name: "南池袋公園", type: "park", tag: "芝生公園", walk: "徒歩7分", desc: "天然芝生とウッドデッキカフェの都市公園", lat: 35.7278, lng: 139.7142 },
+        { name: "ベルオーブ（Belg Aube）", type: "gourmet", tag: "ビストロ", walk: "徒歩0分", desc: "劇場1階のベルギービールとビストロ", lat: 35.7297, lng: 139.7110 },
+        { name: "タカセ 池袋本店", type: "gourmet", tag: "老舗洋食", walk: "徒歩5分", desc: "大正9年創業のレトロ洋食・パン店", lat: 35.7292, lng: 139.7132 }
+      ],
+      kaat: [
+        { name: "横浜中華街", type: "sightseeing", tag: "観光地", walk: "徒歩3分", desc: "グルメ・お土産店舗が集結する名所", lat: 35.4430, lng: 139.6450 },
+        { name: "横浜開港資料館", type: "sightseeing", tag: "資料館", walk: "徒歩6分", desc: "ペリー来航と開港の歴史を伝える施設", lat: 35.4475, lng: 139.6425 },
+        { name: "元町ショッピングストリート", type: "shop", tag: "商店街", walk: "徒歩6分", desc: "洗練された老舗ブランドショップ街", lat: 35.4400, lng: 139.6470 },
+        { name: "重慶飯店 本店（月餅）", type: "shop", tag: "中華菓子", walk: "徒歩3分", desc: "名物月餅がお土産に大人気", lat: 35.4432, lng: 139.6455 },
+        { name: "山下公園", type: "park", tag: "港公園", walk: "徒歩2分", desc: "劇場目の前。バラ園と港の絶景", lat: 35.4458, lng: 139.6495 },
+        { name: "日本大通り（イチョウ並木）", type: "park", tag: "歴史通り", walk: "徒歩4分", desc: "日本初の西洋式街路とイチョウ並木", lat: 35.4460, lng: 139.6420 },
+        { name: "ホテルニューグランド", type: "gourmet", tag: "発祥洋食", walk: "徒歩3分", desc: "ドリア・ナポリタン発祥の老舗ホテル", lat: 35.4448, lng: 139.6482 }
+      ],
+      arakawa: [
+        { name: "都電荒川線 沿線", type: "sightseeing", tag: "レトロ観光", walk: "徒歩3分", desc: "都内に残る唯一の路面電車", lat: 35.7375, lng: 139.7820 },
+        { name: "素盞雄神社", type: "sightseeing", tag: "神社仏閣", walk: "徒歩12分", desc: "松尾芭蕉「奥の細道」旅立ちの地の神社", lat: 35.7335, lng: 139.7980 },
+        { name: "ジョイフル三ノ輪", type: "shop", tag: "商店街", walk: "徒歩10分", desc: "昭和の雰囲気が残る名物商店街", lat: 35.7328, lng: 139.7912 },
+        { name: "荒川区立荒川公園", type: "park", tag: "庭園公園", walk: "徒歩1分", desc: "サンパール荒川隣接の日本庭園のある公園", lat: 35.7360, lng: 139.7830 },
+        { name: "荒川自然公園", type: "park", tag: "百景公園", walk: "徒歩6分", desc: "白鳥の池や昆虫観察園のある緑豊かな公園", lat: 35.7385, lng: 139.7890 },
+        { name: "レストラン ドンペペ", type: "gourmet", tag: "洋食", walk: "徒歩2分", desc: "サンパール荒川すぐの本格洋食レストラン", lat: 35.7380, lng: 139.7825 },
+        { name: "光栄軒（荒川区役所前）", type: "gourmet", tag: "町中華", walk: "徒歩3分", desc: "デカ盛りの聖地として有名な大衆中華", lat: 35.7350, lng: 139.7840 }
+      ]
+    };
+
+    let map;
+    let markers = [];
+    let userLat = null;
+    let userLng = null;
+    let currentVenueKey = 'bunraku';
+    let currentVenuePos = { lat: 34.6672, lng: 135.5085 };
+    let currentCategory = 'all';
+
+    const categoryNames = {
+      sightseeing: '観光・名所（徒歩15分以内）',
+      shop: 'ショップ・和菓子（徒歩15分以内）',
+      park: '公園・庭園（徒歩15分以内）',
+      gourmet: 'グルメ・カフェ（徒歩15分以内）',
+      all: '徒歩15分圏内のすべてのスポット'
+    };
+
+    function initMap() {
+      map = L.map('map').setView([currentVenuePos.lat, currentVenuePos.lng], 16);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://carto.com/">CARTO</a>'
+      }).addTo(map);
+
+      loadSpots(currentVenueKey, currentVenuePos.lat, currentVenuePos.lng);
+    }
+
+    function getCurrentLocation() {
+      const statusEl = document.getElementById('locationStatus');
+      if (!navigator.geolocation) {
+        statusEl.innerHTML = `<span style="color:red;"><i class="fa-solid fa-triangle-exclamation"></i> 位置情報に対応していません</span>`;
+        return;
+      }
+
+      statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 現在地を取得中...`;
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          userLat = position.coords.latitude;
+          userLng = position.coords.longitude;
+
+          statusEl.innerHTML = `<span style="color:#2e7d32; font-weight:bold;"><i class="fa-solid fa-circle-check"></i> 現在地を取得し表示しました</span>`;
+
+          const userIcon = L.divIcon({
+            className: 'user-location-pin',
+            html: '<div class="user-location-pulse"></div>',
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+          });
+
+          const userMarker = L.marker([userLat, userLng], { icon: userIcon, zIndexOffset: 500 }).addTo(map).bindPopup("<b>あなたの現在地</b>");
+          markers.push(userMarker);
+
+          map.setView([userLat, userLng], 16, { animate: true });
+          loadSpots(currentVenueKey, currentVenuePos.lat, currentVenuePos.lng);
+        },
+        () => {
+          statusEl.innerHTML = `<span style="color:#d32f2f;"><i class="fa-solid fa-triangle-exclamation"></i> 位置情報の利用を許可してください</span>`;
+        }
+      );
+    }
+
+    function selectVenue(venueKey, lat, lng) {
+      document.querySelectorAll('.venue-btn').forEach(btn => btn.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+
+      currentVenueKey = venueKey;
+      currentVenuePos = { lat, lng };
+
+      map.setView([lat, lng], 16, { animate: true });
+      loadSpots(venueKey, lat, lng);
+    }
+
+    function filterCategory(cat) {
+      document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+
+      currentCategory = cat;
+      document.getElementById('categoryTitle').innerText = categoryNames[cat];
+      loadSpots(currentVenueKey, currentVenuePos.lat, currentVenuePos.lng);
+    }
+
+    function loadSpots(venueKey, centerLat, centerLng) {
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      const venueIcon = L.divIcon({
+        className: 'custom-venue-pin-wrapper',
+        html: '<div class="venue-custom-pin"><i class="fa-solid fa-masks-theater"></i></div>',
+        iconSize: [52, 52],
+        iconAnchor: [26, 26]
+      });
+
+      const venueMarker = L.marker([centerLat, centerLng], { 
+        icon: venueIcon,
+        zIndexOffset: 10000
+      }).addTo(map).bindPopup("<b style='font-size:1rem; color:#8c1d2b;'>★ 公演会場</b>");
+      markers.push(venueMarker);
+
+      const spotListEl = document.getElementById('spotList');
+      spotListEl.innerHTML = '';
+
+      const list = venueData[venueKey] || venueData['bunraku'];
+      
+      const filteredList = list.filter(item => {
+        if (currentCategory === 'all') return true;
+        return item.type === currentCategory;
+      });
+
+      document.getElementById('spotCount').innerText = `${filteredList.length}件`;
+
+      filteredList.forEach(spot => {
+        let iconClass = "pin-gourmet";
+        let iconName = "fa-utensils";
+
+        if (spot.type === 'sightseeing') { iconClass = "pin-sightseeing"; iconName = "fa-torii-gate"; }
+        if (spot.type === 'shop')        { iconClass = "pin-shop";        iconName = "fa-bag-shopping"; }
+        if (spot.type === 'park')        { iconClass = "pin-park";        iconName = "fa-tree"; }
+
+        const spotIcon = L.divIcon({
+          className: 'custom-spot-pin-wrapper',
+          html: `<div class="category-pin ${iconClass}"><i class="fa-solid ${iconName}"></i></div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        const marker = L.marker([spot.lat, spot.lng], { 
+          icon: spotIcon,
+          zIndexOffset: 100 
+        }).addTo(map).bindPopup(`<b>${spot.name}</b> (${spot.walk})<br><span style="font-size:0.8rem; color:#8c1d2b; font-weight:bold;">${spot.tag}</span><br>${spot.desc}`);
+        markers.push(marker);
+
+        let googleRouteUrl = "";
+        if (userLat && userLng) {
+          googleRouteUrl = `https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${spot.lat},${spot.lng}&travelmode=walking`;
+        } else {
+          googleRouteUrl = `https://www.google.com/maps/dir/?api=1&origin=${centerLat},${centerLng}&destination=${spot.lat},${spot.lng}&travelmode=walking`;
+        }
+
+        let tagClass = "tag-gourmet";
+        if (spot.type === 'sightseeing') tagClass = "tag-sightseeing";
+        if (spot.type === 'shop')        tagClass = "tag-shop";
+        if (spot.type === 'park')        tagClass = "tag-park";
+
+        const card = document.createElement('div');
+        card.className = 'spot-card';
+        card.innerHTML = `
+          <div class="spot-header">
+            <span class="spot-card-title">${spot.name}</span>
+            <span class="spot-tag ${tagClass}">${spot.tag}</span>
+          </div>
+          <div class="walk-time"><i class="fa-solid fa-person-walking"></i> 会場より${spot.walk}</div>
+          <div class="spot-card-desc">${spot.desc}</div>
+          <a href="${googleRouteUrl}" target="_blank" rel="noopener noreferrer" class="btn-route">
+            <i class="fa-solid fa-diamond-turn-right"></i> Googleマップで経路案内
+          </a>
+        `;
+
+        card.onclick = (e) => {
+          if (e.target.tagName !== 'A' && e.target.tagName !== 'I') {
+            map.setView([spot.lat, spot.lng], 17);
+            marker.openPopup();
+          }
+        };
+
+        spotListEl.appendChild(card);
+      });
+    }
+
+    window.onload = initMap;
+  </script>
+</body>
+</html>
